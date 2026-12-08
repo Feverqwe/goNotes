@@ -14,7 +14,7 @@ import React, {
 import {Close, Fullscreen, FullscreenExit, Save} from '@mui/icons-material';
 import {Alert, Box, CircularProgress, FormControlLabel, IconButton, Switch} from '@mui/material';
 import {useMutation, useQueryClient} from '@tanstack/react-query';
-import {editor} from 'monaco-editor';
+import type {editor} from 'monaco-editor';
 
 import {SnackCtx} from '../../ctx/SnackCtx';
 import {useAppTheme} from '../../ctx/ThemeCtx';
@@ -23,7 +23,11 @@ import {CreateNoteRequest, CreateNoteResponse, UpdateNoteRequest} from '../../to
 import {Attachment, Note} from '../../types';
 import EditorAttachments from '../EditorAttachments/EditorAttachments';
 
-const MonacoEditor = lazy(() => import('@monaco-editor/react'));
+const MonacoEditor = lazy(async () => {
+  const monacoReact = await import('@monaco-editor/react');
+  monacoReact.loader.config({paths: {vs: '/monaco/vs'}});
+  return monacoReact;
+});
 
 const HEADER_SX = {
   display: 'flex',

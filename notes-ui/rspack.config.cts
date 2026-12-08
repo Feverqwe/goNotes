@@ -1,15 +1,15 @@
-import {defineConfig} from '@rspack/cli';
-import * as rspack from '@rspack/core';
-import * as Path from 'path';
+const {defineConfig} = require('@rspack/cli') as typeof import('@rspack/cli');
+const rspack = require('@rspack/core') as typeof import('@rspack/core');
+const path = require('node:path') as typeof import('node:path');
 
-export default defineConfig({
+module.exports = defineConfig({
   entry: {
     index: './src/index',
   },
   output: {
     filename: '[name]-[contenthash].js',
     chunkFilename: '[contenthash].chunk.js',
-    path: Path.resolve(__dirname, './dist'),
+    path: path.resolve(__dirname, './dist'),
   },
   optimization: {
     splitChunks: {
@@ -84,6 +84,12 @@ export default defineConfig({
         {from: './src/assets/icons', to: 'icons'},
         {from: './src/assets/manifest.json', to: 'manifest.json'},
         {from: './src/sw.js', to: 'sw.js'},
+        {from: './node_modules/monaco-editor/min/vs', to: 'monaco/vs', info: {minimized: true}},
+        {from: './node_modules/monaco-editor/LICENSE', to: 'monaco/LICENSE'},
+        {
+          from: './node_modules/monaco-editor/ThirdPartyNotices.txt',
+          to: 'monaco/ThirdPartyNotices.txt',
+        },
       ],
     }),
   ],

@@ -1,9 +1,5 @@
 {
-  "ts-node": {
-    "compilerOptions": {
-      "module": "commonjs"
-    }
-  },
+  "include": ["src", ".storybook", "rspack.config.cts"],
   "compilerOptions": {
     "allowJs": true,
     "strict": true,
