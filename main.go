@@ -51,10 +51,8 @@ func main() {
 		log.Fatal(err)
 	}
 
-	internal.MigrateDB(db)
-
-	if _, err := db.Exec(schemaSQL); err != nil {
-		log.Fatalf("Init DB error: %v", err)
+	if err := internal.MigrateDB(db, schemaSQL); err != nil {
+		log.Fatalf("Migrate DB error: %v", err)
 	}
 
 	os.Mkdir(filepath.Join(cfg.GetProfilePath(), "uploads"), 0755)

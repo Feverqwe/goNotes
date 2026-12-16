@@ -4,7 +4,9 @@ import {Close, Fullscreen} from '@mui/icons-material';
 import {Dialog, DialogContent, IconButton, Theme} from '@mui/material';
 
 import {DESKTOP_NOTE_CARD_WIDTH} from '../../constants';
+import {useNotesReadOnly} from '../../ctx/NotesReadOnlyCtx';
 import CompactNoteEditor, {CompactNoteEditorProps} from '../CompactNoteEditor/CompactNoteEditor';
+import NotesSyncIndicator from '../NotesSyncIndicator/NotesSyncIndicator';
 
 const dialogContentSx = {
   p: 0,
@@ -34,6 +36,7 @@ const CompactNoteEditorDialog: FC<CompactNoteEditorDialogProps> = ({
   ...props
 }) => {
   const {onFinish, editingNote, inputText, files} = props;
+  const readOnly = useNotesReadOnly();
 
   const hasChanges = useMemo(() => {
     const hasFiles = files.length > 0;
@@ -81,9 +84,11 @@ const CompactNoteEditorDialog: FC<CompactNoteEditorDialogProps> = ({
 
   const editorActions = (
     <>
+      {readOnly && <NotesSyncIndicator status={props.syncStatus ?? 'offline'} />}
       {onOpenAdvancedEditor && (
         <IconButton
           onClick={onOpenAdvancedEditor}
+          disabled={readOnly}
           size="small"
           sx={closeSx}
           aria-label="Открыть полноэкранный редактор"

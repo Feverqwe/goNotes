@@ -1,5 +1,7 @@
 import type {Meta, StoryObj} from '@storybook/react-vite';
 
+import {withNotesReadOnly} from '../../../.storybook/withNotesReadOnly';
+
 import DeleteConfirmationDialog from './DeleteConfirmationDialog';
 
 const meta = {
@@ -40,3 +42,5 @@ export const AlreadyInTrash: Story = {
     onConfirmPermanently: undefined,
   },
 };
+
+export const Offline: Story = {decorators: [withNotesReadOnly]};

@@ -3,6 +3,7 @@ import React, {FC, memo, useCallback, useEffect, useState} from 'react';
 import {Box, CircularProgress, Dialog, DialogContent} from '@mui/material';
 import {useQuery} from '@tanstack/react-query';
 
+import {useNotesReadOnly} from '../../ctx/NotesReadOnlyCtx';
 import {api} from '../../tools/api';
 import {Attachment} from '../../types';
 
@@ -44,6 +45,7 @@ const AdvancedNoteEditorDialog: FC<AdvancedNoteEditorDialogProps> = ({
   setDeletedAttachIds,
   setExistingAttachments,
 }) => {
+  const readOnly = useNotesReadOnly();
   const [currentNoteId, setCurrentNoteId] = useState(noteId);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [autoSaveEnabled, setAutoSaveEnabled] = useState(false);
@@ -52,7 +54,7 @@ const AdvancedNoteEditorDialog: FC<AdvancedNoteEditorDialogProps> = ({
     queryKey: ['note', currentNoteId],
     queryFn: () =>
       currentNoteId ? api.notes.list({id: currentNoteId}).then((notes) => notes[0] || null) : null,
-    enabled: open && Boolean(currentNoteId),
+    enabled: open && !readOnly && Boolean(currentNoteId),
     staleTime: 0,
     refetchInterval: 30000,
   });

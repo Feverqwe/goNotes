@@ -13,6 +13,7 @@ import {
 } from '@mui/material';
 
 import {DESKTOP_NOTE_CARD_WIDTH} from '../../constants';
+import {useNotesReadOnly} from '../../ctx/NotesReadOnlyCtx';
 
 const containerSx = {
   display: 'flex',
@@ -47,6 +48,7 @@ interface NoteReorderBarProps {
 }
 
 const NoteReorderBar: FC<NoteReorderBarProps> = ({onCancel, onSave}) => {
+  const readOnly = useNotesReadOnly();
   const theme = useTheme();
 
   useEffect(() => {
@@ -94,6 +96,7 @@ const NoteReorderBar: FC<NoteReorderBarProps> = ({onCancel, onSave}) => {
           startIcon={<Done />}
           sx={saveBtnSx}
           onClick={onSave}
+          disabled={readOnly}
         >
           Готово
         </Button>

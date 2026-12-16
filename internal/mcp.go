@@ -127,6 +127,12 @@ goNotes stores Markdown notes whose hashtags are part of their content. It also 
 			return nil, output, err
 		})
 
+	mcp.AddTool(server, readOnlyTool("notes_sync", "Synchronize note text and metadata across all states. Send every local note ID and ETag, then upsert the returned notes and remove deleted_ids from the local copy. Attachments are available through note_get and attachment_get."),
+		func(ctx context.Context, _ *mcp.CallToolRequest, input SyncNotesInput) (*mcp.CallToolResult, SyncNotesResult, error) {
+			output, err := service.SyncNotes(ctx, input)
+			return nil, output, err
+		})
+
 	mcp.AddTool(server, readOnlyTool("note_get", "Get one note by its exact ID, including notes in trash and all attachment metadata."),
 		func(ctx context.Context, _ *mcp.CallToolRequest, input mcpGetNoteInput) (*mcp.CallToolResult, mcpNoteOutput, error) {
 			note, err := service.GetNote(ctx, input.ID)

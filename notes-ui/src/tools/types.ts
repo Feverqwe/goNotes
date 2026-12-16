@@ -13,6 +13,22 @@ export interface ListNotesRequest {
 
 export type ListNotesResponse = Note[];
 
+export interface NoteSyncVersion {
+  id: number;
+  etag: string;
+}
+
+export type SyncedNote = Omit<Note, 'attachments'> & NoteSyncVersion;
+
+export interface SyncNotesRequest {
+  notes: NoteSyncVersion[];
+}
+
+export interface SyncNotesResponse {
+  notes: SyncedNote[];
+  deleted_ids: number[];
+}
+
 export type CreateNoteRequest = FormData;
 export interface CreateNoteResponse {
   id: number;

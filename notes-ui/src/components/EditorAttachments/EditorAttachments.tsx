@@ -17,6 +17,7 @@ interface EditorAttachmentsProps {
   onFileChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
   buttonSx?: React.ComponentProps<typeof IconButton>['sx'];
   tabIndex?: number;
+  disabled?: boolean;
 }
 
 const badgeSx = {
@@ -66,12 +67,13 @@ const EditorAttachments: FC<EditorAttachmentsProps> = ({
   onFileChange,
   buttonSx,
   tabIndex,
+  disabled = false,
 }) => {
   const inputRef = useRef<HTMLInputElement>(null);
   const [anchorElement, setAnchorElement] = useState<HTMLElement | null>(null);
   const attachmentCount = existingAttachments.length + files.length;
   const hasAttachments = attachmentCount > 0;
-  const isMenuOpen = Boolean(anchorElement);
+  const isMenuOpen = !disabled && Boolean(anchorElement);
 
   const openFileDialog = useCallback(() => inputRef.current?.click(), []);
 
@@ -99,6 +101,7 @@ const EditorAttachments: FC<EditorAttachmentsProps> = ({
     <>
       <IconButton
         tabIndex={tabIndex}
+        disabled={disabled}
         onClick={handleButtonClick}
         sx={buttonSx}
         aria-label={buttonLabel}
@@ -116,7 +119,14 @@ const EditorAttachments: FC<EditorAttachmentsProps> = ({
         </Badge>
       </IconButton>
 
-      <input ref={inputRef} hidden multiple type="file" onChange={onFileChange} />
+      <input
+        ref={inputRef}
+        hidden
+        multiple
+        disabled={disabled}
+        type="file"
+        onChange={onFileChange}
+      />
 
       <Popover
         anchorEl={anchorElement}

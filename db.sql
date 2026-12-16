@@ -9,7 +9,8 @@ CREATE TABLE IF NOT EXISTS messages (
     is_archived INTEGER DEFAULT 0,
     is_deleted INTEGER DEFAULT 0,
     color TEXT DEFAULT '',
-    sort_order INTEGER DEFAULT 0
+    sort_order INTEGER DEFAULT 0,
+    sync_version TEXT NOT NULL DEFAULT ''
 );
 
 -- Таблица вложений (привязана к сообщению)
@@ -60,3 +61,26 @@ CREATE INDEX IF NOT EXISTS idx_messages_content_lower_fast ON messages(content_l
 
 -- Ускорение сортировки тегов в меню
 CREATE INDEX IF NOT EXISTS idx_tags_sort_order ON tags(sort_order DESC);
+
+-- Версия меняется вместе с заметкой и её тегами.
+CREATE TRIGGER IF NOT EXISTS notes_sync_version_insert AFTER INSERT ON messages
+WHEN NEW.sync_version = ''
+BEGIN
+    UPDATE messages SET sync_version = lower(hex(randomblob(16))) WHERE id = NEW.id;
+END;
+
+CREATE TRIGGER IF NOT EXISTS notes_sync_version_update AFTER UPDATE ON messages
+WHEN NEW.sync_version = OLD.sync_version
+BEGIN
+    UPDATE messages SET sync_version = lower(hex(randomblob(16))) WHERE id = NEW.id;
+END;
+
+CREATE TRIGGER IF NOT EXISTS notes_sync_version_tag_insert AFTER INSERT ON message_tags
+BEGIN
+    UPDATE messages SET sync_version = lower(hex(randomblob(16))) WHERE id = NEW.message_id;
+END;
+
+CREATE TRIGGER IF NOT EXISTS notes_sync_version_tag_delete AFTER DELETE ON message_tags
+BEGIN
+    UPDATE messages SET sync_version = lower(hex(randomblob(16))) WHERE id = OLD.message_id;
+END;

@@ -3,6 +3,8 @@ import React from 'react';
 import type {Meta, StoryObj} from '@storybook/react-vite';
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
 
+import {withNotesReadOnly} from '../../../.storybook/withNotesReadOnly';
+
 import NoteBulkActionsBar from './NoteBulkActionsBar';
 
 const queryClient = new QueryClient({
@@ -11,7 +13,9 @@ const queryClient = new QueryClient({
     queries: {refetchOnWindowFocus: false, retry: false, staleTime: Infinity},
   },
 });
-queryClient.setQueryData(['tags'], ['дизайн', 'проект', 'важное']);
+const tags = ['дизайн', 'проект', 'важное'];
+queryClient.setQueryData(['tags'], tags);
+queryClient.setQueryData(['offline-tags'], tags);
 
 const meta = {
   title: 'Components/NoteBulkActionsBar',
@@ -46,3 +50,5 @@ export const Trash: Story = {
     showTrash: true,
   },
 };
+
+export const Offline: Story = {decorators: [withNotesReadOnly]};

@@ -28,6 +28,7 @@ import {useMutation, useQueryClient} from '@tanstack/react-query';
 import ReactMarkdown, {type Components} from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 
+import {useNotesReadOnly} from '../../ctx/NotesReadOnlyCtx';
 import {SnackCtx} from '../../ctx/SnackCtx';
 import {api} from '../../tools/api';
 import {MarkNoteUsedRequest} from '../../tools/types';
@@ -139,6 +140,7 @@ const NoteCard: FC<NoteCardProps> = ({
   onRequestDelete,
   showFullContent,
 }) => {
+  const readOnly = useNotesReadOnly();
   const theme = useTheme();
   const showSnackbar = useContext(SnackCtx);
   const queryClient = useQueryClient();
@@ -191,7 +193,7 @@ const NoteCard: FC<NoteCardProps> = ({
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
-      if (e.target !== e.currentTarget) return;
+      if (readOnly || e.target !== e.currentTarget) return;
       if (e.key.toLowerCase() === 'e' || e.key.toLowerCase() === 'у') {
         e.preventDefault();
         onEdit(note);
@@ -201,7 +203,7 @@ const NoteCard: FC<NoteCardProps> = ({
         onRequestDelete(note.id);
       }
     },
-    [onEdit, note, onRequestDelete],
+    [readOnly, onEdit, note, onRequestDelete],
   );
 
   useLayoutEffect(() => {
@@ -352,6 +354,9 @@ const NoteCard: FC<NoteCardProps> = ({
   const updatedMark = useMemo(() => note.updated_at !== note.created_at && ' (ред.)', [note]);
   const dateLink = useMemo(() => `?id=${note.id}`, [note.id]);
 
+  const showActions = !isReorderMode && !isSelectMode;
+  const actionsOpacity = readOnly ? {opacity: 1} : false;
+
   return (
     <Box ref={setNodeRef} style={style}>
       <Card
@@ -375,12 +380,14 @@ const NoteCard: FC<NoteCardProps> = ({
           {!isReorderMode && isSelectMode && (
             <Checkbox checked={isSelected} sx={selectCheckboxSx} />
           )}
-          {!isReorderMode && !isSelectMode && (
+          {showActions && (
             <IconButton
               className="note-menu-action"
               size="medium"
               onClick={handleMenuClick}
-              sx={[noteActionButtonSx(isMobile), menuBtnSx]}
+              aria-label="Действия с заметкой"
+              disabled={readOnly}
+              sx={[noteActionButtonSx(isMobile), menuBtnSx, actionsOpacity]}
             >
               <MoreVert fontSize="inherit" />
             </IconButton>
@@ -413,20 +420,22 @@ const NoteCard: FC<NoteCardProps> = ({
             </Box>
 
             <Box sx={{display: 'flex', alignItems: 'center', gap: 0.5}}>
-              {!isSelectMode && !isReorderMode && (
-                <>
-                  <Tooltip title="Отметить использование" arrow>
+              {showActions && (
+                <Tooltip title="Отметить использование" arrow>
+                  <span>
                     <IconButton
                       size="small"
                       className="note-context-action"
                       onClick={handleUseClick}
+                      aria-label="Отметить использование"
+                      disabled={readOnly}
                       loading={useItMutation.isPending}
-                      sx={contextActionBtnSx}
+                      sx={[contextActionBtnSx, actionsOpacity]}
                     >
                       <Restore sx={{fontSize: 16}} />
                     </IconButton>
-                  </Tooltip>
-                </>
+                  </span>
+                </Tooltip>
               )}
 
               <Tooltip title={fullDate} arrow>

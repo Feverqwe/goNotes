@@ -14,6 +14,8 @@ import {
   Typography,
 } from '@mui/material';
 
+import {useNotesReadOnly} from '../../ctx/NotesReadOnlyCtx';
+
 import SortableTagNavigationItem from './SortableTagNavigationItem';
 
 const commonIconSx = {fontSize: 18};
@@ -58,6 +60,7 @@ interface TagsNavigationListProps {
 }
 
 const TagsNavigationList: FC<TagsNavigationListProps> = (props: TagsNavigationListProps) => {
+  const readOnly = useNotesReadOnly();
   const {
     tags,
     totalTagCount,
@@ -146,7 +149,7 @@ const TagsNavigationList: FC<TagsNavigationListProps> = (props: TagsNavigationLi
       {totalTagCount > 1 && <Divider />}
 
       {totalTagCount > 1 && (
-        <ListItemButton onClick={onToggleReorder}>
+        <ListItemButton onClick={onToggleReorder} disabled={readOnly}>
           <ListItemIcon>
             {isReorderMode ? (
               <Check color="primary" sx={commonIconSx} />

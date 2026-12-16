@@ -30,11 +30,13 @@ import {
   RestoreNoteResponse,
   SetColorRequest,
   SetColorResponse,
+  SyncNotesRequest,
+  SyncNotesResponse,
   UpdateNoteRequest,
   UpdateNoteResponse,
 } from './types';
 
-const client = axios.create({
+export const apiClient = axios.create({
   baseURL: API_BASE,
   headers: {
     'Content-Type': 'application/json',
@@ -82,12 +84,16 @@ function action<RequestParams = unknown, ResponseData = unknown>({
       }
     }
 
-    return client.request<{result: ResponseData; error?: string}>(config).then(handleResponse);
+    return apiClient.request<{result: ResponseData; error?: string}>(config).then(handleResponse);
   };
 }
 
 export const api = {
   notes: {
+    sync: action<SyncNotesRequest, SyncNotesResponse>({
+      method: 'POST',
+      path: '/api/messages/sync',
+    }),
     list: action<ListNotesRequest, ListNotesResponse>({
       path: '/api/messages/list',
     }),

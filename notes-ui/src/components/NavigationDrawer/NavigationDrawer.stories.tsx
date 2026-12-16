@@ -5,6 +5,7 @@ import {arrayMove} from '@dnd-kit/sortable';
 import {Box} from '@mui/material';
 import type {Meta, StoryObj} from '@storybook/react-vite';
 
+import {withNotesReadOnly} from '../../../.storybook/withNotesReadOnly';
 import TagsNavigationList from '../TagsNavigationList/TagsNavigationList';
 
 import NavigationDrawer from './NavigationDrawer';
@@ -143,3 +144,5 @@ export const NoMatches: Story = {
     initialFilter: 'несуществующий',
   },
 };
+
+export const ReadOnly: Story = {decorators: [withNotesReadOnly]};

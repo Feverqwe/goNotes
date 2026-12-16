@@ -2,12 +2,46 @@ package internal
 
 import (
 	"database/sql"
+	"fmt"
 	"log"
 	"strings"
 )
 
-func MigrateDB(db *sql.DB) {
-	var err error
+func MigrateDB(db *sql.DB, schemaSQL string) error {
+	var existing bool
+	if err := db.QueryRow(`
+		SELECT EXISTS (
+			SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name IN ('messages', 'tags')
+		)`).Scan(&existing); err != nil {
+		return fmt.Errorf("inspect database schema: %w", err)
+	}
+
+	// The base schema creates indexes that require the current note columns.
+	if existing {
+		if err := migrateLegacyDB(db); err != nil {
+			return err
+		}
+	}
+
+	tx, err := db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	if _, err := tx.Exec(schemaSQL); err != nil {
+		return fmt.Errorf("base schema: %w", err)
+	}
+	return tx.Commit()
+}
+
+func migrateLegacyDB(db *sql.DB) error {
+	tx, err := db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
 	migrations := []string{
 		"ALTER TABLE messages ADD COLUMN is_archived INTEGER DEFAULT 0;",
 		"ALTER TABLE messages ADD COLUMN sort_order INTEGER DEFAULT 0; UPDATE messages SET sort_order = id WHERE sort_order = 0;",
@@ -16,12 +50,18 @@ func MigrateDB(db *sql.DB) {
 		"ALTER TABLE messages ADD COLUMN color TEXT DEFAULT '';",
 		"ALTER TABLE messages ADD COLUMN used_at DATETIME DEFAULT 0;",
 		"ALTER TABLE messages ADD COLUMN is_deleted INTEGER DEFAULT 0; CREATE INDEX IF NOT EXISTS idx_messages_is_deleted ON messages(is_deleted);",
+		"ALTER TABLE messages ADD COLUMN sync_version TEXT NOT NULL DEFAULT ''; UPDATE messages SET sync_version = lower(hex(randomblob(16)));",
 	}
 	for _, migration := range migrations {
-		_, err = db.Query(migration)
-		if err != nil && !strings.Contains(err.Error(), "duplicate column") {
-			log.Printf("Migrate query error: %v", err)
+		if _, err := tx.Exec(migration); err != nil {
+			if strings.Contains(err.Error(), "duplicate column") || strings.Contains(err.Error(), "no such table:") {
+				continue
+			}
+			return fmt.Errorf("migrate existing columns: %w", err)
 		}
+	}
+	if err := tx.Commit(); err != nil {
+		return err
 	}
 
 	var dfltValue sql.NullString
@@ -44,14 +84,15 @@ func MigrateDB(db *sql.DB) {
 		is_archived INTEGER DEFAULT 0,
 		is_deleted INTEGER DEFAULT 0,
 		color TEXT DEFAULT '',
-		sort_order INTEGER DEFAULT 0
+		sort_order INTEGER DEFAULT 0,
+		sync_version TEXT NOT NULL DEFAULT ''
 	);
 
 	-- Переносим данные, исправляя 0 на текущее время
-	INSERT INTO messages_new (id, content, content_lower, updated_at, created_at, used_at, is_archived, is_deleted, color, sort_order)
+	INSERT INTO messages_new (id, content, content_lower, updated_at, created_at, used_at, is_archived, is_deleted, color, sort_order, sync_version)
 	SELECT id, content, content_lower, updated_at, created_at, 
 	       (CASE WHEN used_at = 0 OR used_at = '0' THEN CURRENT_TIMESTAMP ELSE used_at END), 
-	       is_archived, is_deleted, color, sort_order
+	       is_archived, is_deleted, color, sort_order, sync_version
 	FROM messages;
 
 	DROP TABLE messages;
@@ -67,7 +108,7 @@ func MigrateDB(db *sql.DB) {
 	COMMIT;
 	PRAGMA foreign_keys=ON;`
 		if _, err := db.Exec(migrationSQL); err != nil {
-			log.Fatalf("Table recreation failed: %v", err)
+			return fmt.Errorf("recreate messages: %w", err)
 		}
 		log.Println("Messages table successfully recreated with CURRENT_TIMESTAMP default.")
 	}
@@ -82,4 +123,5 @@ func MigrateDB(db *sql.DB) {
 			log.Println("Obsolete is_expanded column removed.")
 		}
 	}
+	return nil
 }

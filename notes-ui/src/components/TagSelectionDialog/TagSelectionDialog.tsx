@@ -15,6 +15,8 @@ import {
   Typography,
 } from '@mui/material';
 
+import {useNotesReadOnly} from '../../ctx/NotesReadOnlyCtx';
+
 const dialogTitleSx = {
   display: 'flex',
   alignItems: 'center',
@@ -74,6 +76,7 @@ const TagSelectionDialog: FC<TagSelectionDialogProps> = ({
   onClose,
   onSubmit,
 }) => {
+  const readOnly = useNotesReadOnly();
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
 
   useEffect(() => {
@@ -92,7 +95,7 @@ const TagSelectionDialog: FC<TagSelectionDialogProps> = ({
   const hasChanges =
     selectedTagNames.size !== initialTagNames.size ||
     [...selectedTagNames].some((tag) => !initialTagNames.has(tag));
-  const submitDisabled = requireChanges ? !hasChanges : selectedTags.length === 0;
+  const submitDisabled = readOnly || (requireChanges ? !hasChanges : selectedTags.length === 0);
 
   const handleToggle = (tag: string) => {
     const normalizedTag = tag.toLowerCase();

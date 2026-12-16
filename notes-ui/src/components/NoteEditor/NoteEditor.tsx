@@ -11,7 +11,7 @@ import CompactNoteEditorDialog, {
 
 interface NoteEditorProps extends Pick<
   CompactNoteEditorDialogProps,
-  'editingNote' | 'currentTags' | 'open' | 'innerRef'
+  'editingNote' | 'currentTags' | 'open' | 'innerRef' | 'syncStatus'
 > {
   setOpen: React.Dispatch<React.SetStateAction<boolean>>;
   onClose: () => void;

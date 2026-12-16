@@ -21,6 +21,7 @@ import {
 import {useMutation, useQueryClient} from '@tanstack/react-query';
 
 import {DESKTOP_NOTE_CARD_WIDTH} from '../../constants';
+import {useNotesReadOnly} from '../../ctx/NotesReadOnlyCtx';
 import {SnackCtx} from '../../ctx/SnackCtx';
 import {useTags} from '../../hooks/useTags';
 import {api} from '../../tools/api';
@@ -77,12 +78,13 @@ const NoteBulkActionsBar: FC<NoteBulkActionsBarProps> = ({
   showArchived,
   showTrash,
 }) => {
+  const readOnly = useNotesReadOnly();
   const theme = useTheme();
   const showSnackbar = useContext(SnackCtx);
   const queryClient = useQueryClient();
-  const {data: allTags = []} = useTags();
+  const {data: allTags = []} = useTags(readOnly);
   const [tagDialogOpen, setTagDialogOpen] = useState(false);
-  const isActionDisabled = selectedIds.length === 0;
+  const isActionDisabled = readOnly || selectedIds.length === 0;
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {

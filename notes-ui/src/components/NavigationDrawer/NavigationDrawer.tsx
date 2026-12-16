@@ -20,6 +20,7 @@ import {
 } from '@mui/material';
 
 import {HEADER_HEIGHT, SIDE_PANEL_WIDTH} from '../../constants';
+import {useNotesReadOnly} from '../../ctx/NotesReadOnlyCtx';
 import {useAppTheme} from '../../ctx/ThemeCtx';
 
 const drawerSx = {
@@ -53,6 +54,7 @@ const NavigationDrawer: FC<NavigationDrawerProps> = ({
   showTrash,
   onTrashClick,
 }: NavigationDrawerProps) => {
+  const readOnly = useNotesReadOnly();
   const theme = useTheme();
   const isDesktop = useMediaQuery(theme.breakpoints.up('md'));
   const {mode, toggleTheme} = useAppTheme();
@@ -91,7 +93,7 @@ const NavigationDrawer: FC<NavigationDrawerProps> = ({
     >
       <Box sx={menuSx}>
         {isDesktop && (
-          <ListItemButton onClick={onCreateClick}>
+          <ListItemButton onClick={onCreateClick} disabled={readOnly}>
             <ListItemIcon>
               <AddIcon sx={{fontSize: 18}} />
             </ListItemIcon>

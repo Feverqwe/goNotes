@@ -2,7 +2,7 @@ import React, {useCallback, useContext, useEffect, useMemo, useRef, useState} fr
 
 import {DragEndEvent} from '@dnd-kit/core';
 import {arrayMove} from '@dnd-kit/sortable';
-import {Box, Container, useMediaQuery, useTheme} from '@mui/material';
+import {useMediaQuery, useTheme} from '@mui/material';
 import {useMutation, useQueryClient} from '@tanstack/react-query';
 
 import DeleteNoteDialog from './components/DeleteNoteDialog/DeleteNoteDialog';
@@ -14,21 +14,22 @@ import NoteMenu from './components/NoteMenu/NoteMenu';
 import NoteReorderBar from './components/NoteReorderBar/NoteReorderBar';
 import NotesFeed from './components/NotesFeed/NotesFeed';
 import NotesHeader from './components/NotesHeader/NotesHeader';
+import NotesScreen from './components/NotesScreen/NotesScreen';
 import TagsNavigation from './components/TagsNavigation/TagsNavigation';
-import {DESKTOP_NOTE_CARD_WIDTH} from './constants';
+import {NotesReadOnlyContext} from './ctx/NotesReadOnlyCtx';
 import {SnackCtx} from './ctx/SnackCtx';
 import {useNotes} from './hooks/useNotes';
+import {useNotesSync} from './hooks/useNotesSync';
 import {api} from './tools/api';
 import {ArchiveNoteRequest, ReorderNotesRequest, RestoreNoteRequest} from './tools/types';
 import {Note} from './types';
 import {NotesView, getNotesView, getTagsFromUrl, hasSearchQuery} from './utils/noteFilters';
 
-const wrapperSx = {minHeight: '100vh', display: 'flex', flexDirection: 'column'};
-
 function App() {
   const theme = useTheme();
   const queryClient = useQueryClient();
   const showSnackbar = useContext(SnackCtx);
+  const {offline, status: syncStatus} = useNotesSync();
 
   const initUrlParams = useMemo(() => new URLSearchParams(window.location.search), []);
 
@@ -133,13 +134,16 @@ function App() {
     isLoading,
     isError,
     error: useNoteError,
-  } = useNotes({
-    id: selectedNoteId,
-    q: searchQuery,
-    tags: currentTags,
-    archived: showArchived,
-    deleted: showTrash,
-  });
+  } = useNotes(
+    {
+      id: selectedNoteId,
+      q: searchQuery,
+      tags: currentTags,
+      archived: showArchived,
+      deleted: showTrash,
+    },
+    offline,
+  );
   const isFetchingNextPageRef = useRef(isFetchingNextPage);
   isFetchingNextPageRef.current = isFetchingNextPage;
 
@@ -270,6 +274,7 @@ function App() {
   }, [currentTags, searchQuery, selectedNoteId, showArchived, showTrash]);
 
   useEffect(() => {
+    if (offline) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       const target = e.target;
       const isInput =
@@ -290,7 +295,7 @@ function App() {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [setIsEditorDialogOpen]);
+  }, [offline]);
 
   const startEditingNote = useCallback((note: Note) => {
     setEditingNote(note);
@@ -478,18 +483,8 @@ function App() {
       pageTitle === 'Заметки' ? appTitleRef.current : `${pageTitle} · ${appTitleRef.current}`;
   }, [pageTitle]);
 
-  const displayedNotes = isReorderMode ? orderedNotes : serverNotes;
-
-  const bodyCtrSx = useMemo(
-    () => ({
-      flexGrow: 1,
-      maxWidth: {md: DESKTOP_NOTE_CARD_WIDTH},
-      px: {md: 0},
-      pt: 1,
-      pb: isMobile ? 7.5 : 1,
-    }),
-    [isMobile],
-  );
+  const reorderMode = isReorderMode && !offline;
+  const displayedNotes = reorderMode ? orderedNotes : serverNotes;
 
   const handleCreateClick = useCallback(() => {
     handleOpenEditor();
@@ -497,20 +492,23 @@ function App() {
   }, [handleOpenEditor]);
 
   return (
-    <>
-      <Box sx={wrapperSx}>
-        <NotesHeader
-          searchQuery={searchQuery}
-          onSearchQueryChange={handleSearchQueryChange}
-          showArchived={showArchived}
-          showTrash={showTrash}
-          hasActiveFilters={hasActiveFilters}
-          pageTitle={pageTitle}
-          onResetFilters={resetFilters}
-          onMenuClick={handleToggleDrawer}
-        />
-
-        <Box sx={{display: 'flex'}}>
+    <NotesReadOnlyContext.Provider value={offline}>
+      <NotesScreen
+        syncStatus={syncStatus}
+        hasActionBar={isSelectMode || isReorderMode}
+        header={
+          <NotesHeader
+            searchQuery={searchQuery}
+            onSearchQueryChange={handleSearchQueryChange}
+            showArchived={showArchived}
+            showTrash={showTrash}
+            hasActiveFilters={hasActiveFilters}
+            pageTitle={pageTitle}
+            onResetFilters={resetFilters}
+            onMenuClick={handleToggleDrawer}
+          />
+        }
+        navigation={
           <NavigationDrawer
             open={isDrawerOpen}
             onOpen={handleOpenDrawer}
@@ -532,54 +530,58 @@ function App() {
               onActionFinished={handleCloseDrawer}
             />
           </NavigationDrawer>
-
-          <Container maxWidth="sm" sx={bodyCtrSx}>
-            <NotesFeed
-              notes={displayedNotes}
-              isLoading={isLoading}
-              isError={isError}
-              error={useNoteError}
-              hasActiveFilters={hasActiveFilters}
-              hasNextPage={Boolean(hasNextPage)}
-              loadMoreRef={loadMoreTrigger}
-              onDragEnd={handleNoteDragEnd}
-              onTagClick={handleNoteTagClick}
-              onOpenMenu={openNoteMenu}
-              isSelectMode={isSelectMode}
-              selectedIds={selectedIds}
-              onToggleSelection={toggleSelect}
-              onEdit={startEditingNote}
-              isReorderMode={isReorderMode}
-              onMove={moveNote}
-              onRequestDelete={requestNoteDeletion}
-              openedNoteId={selectedNoteId}
+        }
+        footer={
+          <>
+            <NoteEditor
+              syncStatus={syncStatus}
+              open={isEditorDialogOpen}
+              setOpen={setIsEditorDialogOpen}
+              editingNote={editingNote}
+              onClose={closeNoteEditor}
+              currentTags={currentTags}
+              innerRef={compactEditorRef}
             />
-          </Container>
-        </Box>
+            {isSelectMode && (
+              <NoteBulkActionsBar
+                onCancel={cancelSelectMode}
+                selectedIds={selectedIds}
+                onRequestDelete={requestSelectedNotesDeletion}
+                showArchived={showArchived}
+                showTrash={showTrash}
+              />
+            )}
 
-        <NoteEditor
-          open={isEditorDialogOpen}
-          setOpen={setIsEditorDialogOpen}
-          editingNote={editingNote}
-          onClose={closeNoteEditor}
-          currentTags={currentTags}
-          innerRef={compactEditorRef}
+            {isReorderMode && (
+              <NoteReorderBar onCancel={cancelReorderMode} onSave={saveNoteOrder} />
+            )}
+          </>
+        }
+      >
+        <NotesFeed
+          notes={displayedNotes}
+          isLoading={isLoading}
+          isError={isError}
+          error={useNoteError}
+          hasActiveFilters={hasActiveFilters}
+          hasNextPage={Boolean(hasNextPage)}
+          loadMoreRef={loadMoreTrigger}
+          onDragEnd={handleNoteDragEnd}
+          onTagClick={handleNoteTagClick}
+          onOpenMenu={openNoteMenu}
+          isSelectMode={isSelectMode}
+          selectedIds={selectedIds}
+          onToggleSelection={toggleSelect}
+          onEdit={startEditingNote}
+          isReorderMode={reorderMode}
+          onMove={moveNote}
+          onRequestDelete={requestNoteDeletion}
+          openedNoteId={selectedNoteId}
         />
-        {isSelectMode && (
-          <NoteBulkActionsBar
-            onCancel={cancelSelectMode}
-            selectedIds={selectedIds}
-            onRequestDelete={requestSelectedNotesDeletion}
-            showArchived={showArchived}
-            showTrash={showTrash}
-          />
-        )}
-
-        {isReorderMode && <NoteReorderBar onCancel={cancelReorderMode} onSave={saveNoteOrder} />}
-      </Box>
+      </NotesScreen>
 
       <NoteMenu
-        anchorElement={noteMenuAnchor}
+        anchorElement={offline ? null : noteMenuAnchor}
         onClose={closeNoteMenu}
         note={selectedNote}
         onEnterSelectionMode={enterSelectMode}
@@ -605,7 +607,7 @@ function App() {
         cancelSelectMode={cancelSelectMode}
         permanent={showTrash}
       />
-    </>
+    </NotesReadOnlyContext.Provider>
   );
 }
 

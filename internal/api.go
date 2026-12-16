@@ -79,6 +79,17 @@ func handleAction(router *Router, service *NotesService) {
 		})
 	})
 
+	router.Post("/api/messages/sync", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		apiCall(w, func() (SyncNotesResult, error) {
+			var input SyncNotesInput
+			if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
+				return SyncNotesResult{}, err
+			}
+			return service.SyncNotes(r.Context(), input)
+		})
+	})
+
 	type sendMessageResponse struct {
 		ID int64 `json:"id"`
 	}

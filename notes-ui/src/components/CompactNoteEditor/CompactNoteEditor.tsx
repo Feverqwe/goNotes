@@ -13,12 +13,14 @@ import {Check, Send} from '@mui/icons-material';
 import {Box, Container, IconButton, Paper, TextField, Theme, alpha, useTheme} from '@mui/material';
 import {useMutation, useQueryClient} from '@tanstack/react-query';
 
+import {useNotesReadOnly} from '../../ctx/NotesReadOnlyCtx';
 import {SnackCtx} from '../../ctx/SnackCtx';
 import {api} from '../../tools/api';
 import {CreateNoteRequest, UpdateNoteRequest} from '../../tools/types';
 import {Attachment, Note} from '../../types';
 import {getNoteBackgroundColor, getNoteBorderColor} from '../../utils/noteColors';
 import EditorAttachments from '../EditorAttachments/EditorAttachments';
+import NotesSyncIndicator, {type NotesSyncStatus} from '../NotesSyncIndicator/NotesSyncIndicator';
 
 import EditingBanner from './EditingBanner';
 
@@ -41,6 +43,20 @@ const saveButtonSx = {
 
 const checkIconSx = {fontSize: 26, color: 'primary.main'};
 const createIconSx = {fontSize: 26};
+
+const mobileDockSx = {
+  position: 'fixed',
+  bottom: 0,
+  left: 0,
+  right: 0,
+  zIndex: 1000,
+};
+
+const dockIndicatorSx = {
+  position: 'absolute',
+  bottom: 'calc(100% + 4px)',
+  right: '2px',
+};
 
 const editorActionsSx = {
   display: 'flex',
@@ -87,9 +103,11 @@ export interface CompactNoteEditorProps {
   onFinish: () => void;
   innerRef?: React.RefObject<{focus: () => void} | null>;
   editorActions?: React.ReactNode;
+  syncStatus?: NotesSyncStatus | null;
 }
 
 const CompactNoteEditor: FC<CompactNoteEditorProps> = (props) => {
+  const readOnly = useNotesReadOnly();
   const {
     editingNote,
     files,
@@ -104,6 +122,7 @@ const CompactNoteEditor: FC<CompactNoteEditorProps> = (props) => {
     onFinish,
     innerRef,
     editorActions,
+    syncStatus = null,
   } = props;
 
   const showSnackbar = useContext(SnackCtx);
@@ -176,13 +195,13 @@ const CompactNoteEditor: FC<CompactNoteEditorProps> = (props) => {
 
   const isSaving = createNoteMutation.isPending || updateNoteMutation.isPending;
   const canSave = useMemo(() => {
-    if (isSaving) return false;
+    if (readOnly || isSaving) return false;
     return (
       inputText.trim().length > 0 ||
       files.length > 0 ||
       existingAttachments.length > deletedAttachIds.length
     );
-  }, [inputText, files, existingAttachments, deletedAttachIds, isSaving]);
+  }, [inputText, files, existingAttachments, deletedAttachIds, isSaving, readOnly]);
 
   const saveNote = useCallback(() => {
     if (!canSave) return;
@@ -223,23 +242,25 @@ const CompactNoteEditor: FC<CompactNoteEditorProps> = (props) => {
     [saveNote],
   );
 
-  const handleDrag = useCallback((e: React.DragEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    if (e.type === 'dragenter' || e.type === 'dragover') setIsDragging(true);
-    else if (e.type === 'dragleave') setIsDragging(false);
-  }, []);
+  const handleDrag = useCallback(
+    (e: React.DragEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      setIsDragging(!readOnly && e.type !== 'dragleave');
+    },
+    [readOnly],
+  );
 
   const handleDrop = useCallback(
     (e: React.DragEvent) => {
       e.preventDefault();
       e.stopPropagation();
       setIsDragging(false);
-      if (e.dataTransfer.files?.length > 0) {
+      if (!readOnly && e.dataTransfer.files?.length > 0) {
         setFiles((prev) => [...prev, ...Array.from(e.dataTransfer.files)]);
       }
     },
-    [setFiles],
+    [readOnly, setFiles],
   );
 
   const handleFileChange = useCallback(
@@ -263,10 +284,7 @@ const CompactNoteEditor: FC<CompactNoteEditorProps> = (props) => {
 
   const paperSx = useMemo(
     () => ({
-      position: isDialogMode ? 'relative' : 'fixed',
-      bottom: 0,
-      left: 0,
-      right: 0,
+      position: 'relative',
       height: isDialogMode ? '100%' : 'auto',
       minHeight: 0,
       display: 'flex',
@@ -289,7 +307,6 @@ const CompactNoteEditor: FC<CompactNoteEditorProps> = (props) => {
           : editingNote
             ? alpha(theme.palette.primary.main, 0.5)
             : 'divider',
-      zIndex: 1000,
       boxShadow: 'none',
       overflow: 'hidden',
       transition: theme.transitions.create(['background-color', 'border-color']),
@@ -301,6 +318,7 @@ const CompactNoteEditor: FC<CompactNoteEditorProps> = (props) => {
     () => ({
       input: {
         disableUnderline: true,
+        readOnly,
         sx: {
           color: 'text.primary',
           pt: 1.5,
@@ -311,7 +329,7 @@ const CompactNoteEditor: FC<CompactNoteEditorProps> = (props) => {
         inputProps: {tabIndex: 3, ref: inputRef},
       },
     }),
-    [isDialogMode],
+    [isDialogMode, readOnly],
   );
 
   const placeholder = useMemo(() => {
@@ -322,7 +340,7 @@ const CompactNoteEditor: FC<CompactNoteEditorProps> = (props) => {
     return 'Заметка...';
   }, [currentTags, editingNote, isDragging]);
 
-  return (
+  const editor = (
     <Paper
       square={!isDialogMode}
       onDragEnter={handleDrag}
@@ -353,6 +371,7 @@ const CompactNoteEditor: FC<CompactNoteEditorProps> = (props) => {
                 onToggleDeleteAttachment={toggleDeleteExisting}
                 onRemoveFile={removeNewFile}
                 onFileChange={handleFileChange}
+                disabled={readOnly}
                 buttonSx={attachBtnSx}
                 tabIndex={3}
               />
@@ -374,6 +393,7 @@ const CompactNoteEditor: FC<CompactNoteEditorProps> = (props) => {
             {!isDialogMode && (
               <IconButton
                 tabIndex={3}
+                aria-label={editingNote ? 'Сохранить заметку' : 'Добавить заметку'}
                 loading={isSaving}
                 onClick={saveNote}
                 disabled={!canSave}
@@ -394,6 +414,7 @@ const CompactNoteEditor: FC<CompactNoteEditorProps> = (props) => {
               onToggleDeleteAttachment={toggleDeleteExisting}
               onRemoveFile={removeNewFile}
               onFileChange={handleFileChange}
+              disabled={readOnly}
               buttonSx={dialogAttachBtnSx}
               tabIndex={3}
             />
@@ -401,6 +422,7 @@ const CompactNoteEditor: FC<CompactNoteEditorProps> = (props) => {
               {editorActions}
               <IconButton
                 tabIndex={3}
+                aria-label={editingNote ? 'Сохранить заметку' : 'Добавить заметку'}
                 loading={isSaving}
                 onClick={saveNote}
                 disabled={!canSave}
@@ -413,6 +435,17 @@ const CompactNoteEditor: FC<CompactNoteEditorProps> = (props) => {
         )}
       </Container>
     </Paper>
+  );
+
+  if (isDialogMode) return editor;
+
+  return (
+    <Box sx={mobileDockSx}>
+      <Box sx={dockIndicatorSx}>
+        <NotesSyncIndicator status={syncStatus} />
+      </Box>
+      {editor}
+    </Box>
   );
 };
 

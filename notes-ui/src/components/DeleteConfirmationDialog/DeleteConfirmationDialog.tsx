@@ -9,6 +9,8 @@ import {
   DialogTitle,
 } from '@mui/material';
 
+import {useNotesReadOnly} from '../../ctx/NotesReadOnlyCtx';
+
 const buttonSx = {
   borderRadius: '6px',
   textTransform: 'none',
@@ -34,54 +36,58 @@ const DeleteConfirmationDialog: FC<DeleteConfirmationDialogProps> = ({
   onConfirm,
   onConfirmPermanently,
   onClose,
-}) => (
-  <Dialog
-    open={open}
-    onClose={loading ? undefined : onClose}
-    transitionDuration={250}
-    maxWidth={onConfirmPermanently ? 'sm' : 'xs'}
-    fullWidth={Boolean(onConfirmPermanently)}
-  >
-    <DialogTitle>{title}</DialogTitle>
-    <DialogContent>
-      <DialogContentText>{description}</DialogContentText>
-    </DialogContent>
-    <DialogActions
-      sx={{
-        ...(onConfirmPermanently && {
-          flexDirection: {xs: 'column', sm: 'row'},
-          alignItems: {xs: 'flex-end', sm: 'center'},
-          gap: 1,
-          p: 2,
-          '& > :not(style) ~ :not(style)': {ml: 0},
-        }),
-      }}
+}) => {
+  const readOnly = useNotesReadOnly();
+  return (
+    <Dialog
+      open={open}
+      onClose={loading ? undefined : onClose}
+      transitionDuration={250}
+      maxWidth={onConfirmPermanently ? 'sm' : 'xs'}
+      fullWidth={Boolean(onConfirmPermanently)}
     >
-      <Button
-        onClick={onConfirm}
-        loading={loading}
-        variant={onConfirmPermanently ? 'contained' : 'text'}
-        color={onConfirmPermanently ? 'primary' : 'error'}
-        sx={buttonSx}
+      <DialogTitle>{title}</DialogTitle>
+      <DialogContent>
+        <DialogContentText>{description}</DialogContentText>
+      </DialogContent>
+      <DialogActions
+        sx={{
+          ...(onConfirmPermanently && {
+            flexDirection: {xs: 'column', sm: 'row'},
+            alignItems: {xs: 'flex-end', sm: 'center'},
+            gap: 1,
+            p: 2,
+            '& > :not(style) ~ :not(style)': {ml: 0},
+          }),
+        }}
       >
-        {confirmLabel}
-      </Button>
-      {onConfirmPermanently && (
         <Button
-          onClick={onConfirmPermanently}
-          disabled={loading}
-          variant="outlined"
-          color="error"
+          onClick={onConfirm}
+          loading={loading}
+          disabled={readOnly}
+          variant={onConfirmPermanently ? 'contained' : 'text'}
+          color={onConfirmPermanently ? 'primary' : 'error'}
           sx={buttonSx}
         >
-          Удалить навсегда
+          {confirmLabel}
         </Button>
-      )}
-      <Button onClick={onClose} disabled={loading} variant="text" sx={buttonSx}>
-        Отмена
-      </Button>
-    </DialogActions>
-  </Dialog>
-);
+        {onConfirmPermanently && (
+          <Button
+            onClick={onConfirmPermanently}
+            disabled={loading || readOnly}
+            variant="outlined"
+            color="error"
+            sx={buttonSx}
+          >
+            Удалить навсегда
+          </Button>
+        )}
+        <Button onClick={onClose} disabled={loading} variant="text" sx={buttonSx}>
+          Отмена
+        </Button>
+      </DialogActions>
+    </Dialog>
+  );
+};
 
 export default DeleteConfirmationDialog;

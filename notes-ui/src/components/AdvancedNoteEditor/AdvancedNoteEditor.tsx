@@ -16,6 +16,7 @@ import {Alert, Box, CircularProgress, FormControlLabel, IconButton, Switch} from
 import {useMutation, useQueryClient} from '@tanstack/react-query';
 import type {editor} from 'monaco-editor';
 
+import {useNotesReadOnly} from '../../ctx/NotesReadOnlyCtx';
 import {SnackCtx} from '../../ctx/SnackCtx';
 import {useAppTheme} from '../../ctx/ThemeCtx';
 import {api} from '../../tools/api';
@@ -130,6 +131,7 @@ const AdvancedNoteEditor: FC<AdvancedNoteEditorProps> = ({
   onToggleAutoSave: handleToggleAutoSave,
   onToggleFullscreen: handleToggleFullscreen,
 }) => {
+  const readOnly = useNotesReadOnly();
   const showSnackbar = useContext(SnackCtx);
   const {mode} = useAppTheme();
   const queryClient = useQueryClient();
@@ -151,6 +153,7 @@ const AdvancedNoteEditor: FC<AdvancedNoteEditorProps> = ({
   const editingNoteRef = useRef(editingNote);
   editingNoteRef.current = editingNote;
 
+  const monacoOptions = useMemo(() => ({...MONACO_EDITOR_OPTIONS, readOnly}), [readOnly]);
   const monacoTheme = useMemo(() => (mode === 'dark' ? 'vs-dark' : 'vs'), [mode]);
 
   const getHasChanges = useCallback(() => {
@@ -237,7 +240,7 @@ const AdvancedNoteEditor: FC<AdvancedNoteEditorProps> = ({
   });
 
   const saveNote = useCallback(() => {
-    if (!getHasChanges()) return;
+    if (readOnly || !getHasChanges()) return;
 
     const formData = new FormData();
     formData.append('content', inputTextRef.current);
@@ -260,13 +263,14 @@ const AdvancedNoteEditor: FC<AdvancedNoteEditorProps> = ({
     deletedAttachIds,
     files,
     getHasChanges,
+    readOnly,
     inputTextRef,
     createNoteMutation,
     updateNoteMutation,
   ]);
 
   useEffect(() => {
-    if (!autoSaveEnabled) return;
+    if (!autoSaveEnabled || readOnly) return;
 
     if (autoSaveTimerRef.current) {
       clearTimeout(autoSaveTimerRef.current);
@@ -281,7 +285,7 @@ const AdvancedNoteEditor: FC<AdvancedNoteEditorProps> = ({
         clearTimeout(autoSaveTimerRef.current);
       }
     };
-  }, [autoSaveEnabled, saveNote]);
+  }, [autoSaveEnabled, readOnly, saveNote]);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -370,6 +374,7 @@ const AdvancedNoteEditor: FC<AdvancedNoteEditorProps> = ({
             control={
               <Switch
                 checked={autoSaveEnabled}
+                disabled={readOnly}
                 onChange={handleToggleAutoSave}
                 size="small"
                 color="primary"
@@ -382,7 +387,7 @@ const AdvancedNoteEditor: FC<AdvancedNoteEditorProps> = ({
         <Box sx={iconButtonBoxSx}>
           <IconButton
             onClick={saveNote}
-            disabled={!hasUnsavedChanges}
+            disabled={readOnly || !hasUnsavedChanges}
             loading={updateNoteMutation.isPending || createNoteMutation.isPending}
             size="small"
             color="primary"
@@ -433,7 +438,7 @@ const AdvancedNoteEditor: FC<AdvancedNoteEditorProps> = ({
               defaultValue={inputTextRef.current}
               onChange={handleContentChange}
               theme={monacoTheme}
-              options={MONACO_EDITOR_OPTIONS}
+              options={monacoOptions}
               onMount={(editor) => {
                 editorRef.current = editor;
               }}
@@ -448,6 +453,7 @@ const AdvancedNoteEditor: FC<AdvancedNoteEditorProps> = ({
           onToggleDeleteAttachment={toggleDeleteAttachment}
           onRemoveFile={removeFile}
           onFileChange={handleFileChange}
+          disabled={readOnly}
           buttonSx={attachmentButtonSx}
         />
       </Box>

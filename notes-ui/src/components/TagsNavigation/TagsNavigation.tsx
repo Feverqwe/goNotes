@@ -4,6 +4,7 @@ import {DragEndEvent} from '@dnd-kit/core';
 import {arrayMove} from '@dnd-kit/sortable';
 import {useMutation, useQueryClient} from '@tanstack/react-query';
 
+import {useNotesReadOnly} from '../../ctx/NotesReadOnlyCtx';
 import {useTags} from '../../hooks/useTags';
 import {api} from '../../tools/api';
 import {ReorderTagsRequest} from '../../tools/types';
@@ -31,6 +32,7 @@ const TagsNavigation: FC<TagsNavigationProps> = ({
   onActionFinished,
 }: TagsNavigationProps) => {
   const queryClient = useQueryClient();
+  const offline = useNotesReadOnly();
 
   const [isReorderMode, setIsReorderMode] = useState(false);
   const [orderedTags, setOrderedTags] = useState<string[]>([]);
@@ -38,7 +40,7 @@ const TagsNavigation: FC<TagsNavigationProps> = ({
   const orderedTagsRef = useRef(orderedTags);
   orderedTagsRef.current = orderedTags;
 
-  const {data: allTags = []} = useTags();
+  const {data: allTags = []} = useTags(offline);
 
   const resetFiltersAndClose = useCallback(() => {
     onResetFilters();
@@ -98,13 +100,13 @@ const TagsNavigation: FC<TagsNavigationProps> = ({
   const clearTagFilter = useCallback(() => setTagFilter(''), []);
 
   const visibleTags = useMemo(() => {
-    if (isReorderMode) return orderedTags;
+    if (isReorderMode && !offline) return orderedTags;
 
     const normalizedFilter = tagFilter.trim().replace(/^#/, '').toLocaleLowerCase();
     if (!normalizedFilter) return allTags;
 
     return allTags.filter((tag) => tag.toLocaleLowerCase().includes(normalizedFilter));
-  }, [allTags, isReorderMode, orderedTags, tagFilter]);
+  }, [allTags, isReorderMode, offline, orderedTags, tagFilter]);
 
   return (
     <TagsNavigationList
@@ -116,7 +118,7 @@ const TagsNavigation: FC<TagsNavigationProps> = ({
       showTrash={showTrash}
       isGlobalSearch={isGlobalSearch}
       hasSelectedNote={hasSelectedNote}
-      isReorderMode={isReorderMode}
+      isReorderMode={isReorderMode && !offline}
       onResetFilters={resetFiltersAndClose}
       onToggleReorder={toggleReorderMode}
       onDragEnd={handleDragEnd}
