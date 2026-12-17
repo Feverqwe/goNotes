@@ -267,7 +267,7 @@ function App() {
       if (historyUpdateRef.current === 'push') {
         window.history.pushState({}, '', url);
       } else {
-        window.history.replaceState({}, '', url);
+        window.history.replaceState(window.history.state, '', url);
       }
     }
     historyUpdateRef.current = 'replace';
